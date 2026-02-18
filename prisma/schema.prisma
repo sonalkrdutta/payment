@@ -1,0 +1,96 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+enum PaymentStatus {
+  PENDING
+  REQUIRES_ACTION
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+model Payment {
+  id                String   @id @default(cuid())
+
+  bookingId         String @unique
+  booking           Booking  @relation(fields: [bookingId], references: [id])
+
+  provider          String   // stripe, razorpay etc.
+  providerPaymentId String   @unique
+
+  amount            Int
+  currency          String
+
+  status            PaymentStatus @default(PENDING)
+
+  metadata          Json?
+ refunds           Refund[] 
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+model WebhookEvent {
+  id              String   @id @default(cuid())
+  provider        String
+  eventId         String
+  type            String
+
+  payload         Json
+
+  processed       Boolean  @default(false)
+  processedAt     DateTime?
+
+  createdAt       DateTime @default(now())
+
+  @@unique([provider, eventId])
+}
+model Booking {
+  id        String        @id @default(cuid())
+  userId    String
+
+  status    BookingStatus @default(PENDING)
+
+  payment   Payment?
+  assignmentStatus AssignmentStatus @default(NOT_ASSIGNED)
+cancelledAt      DateTime?
+  createdAt DateTime      @default(now())
+}
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+model Refund {
+  id          String   @id @default(cuid())
+
+  paymentId   String
+  payment     Payment  @relation(fields: [paymentId], references: [id])
+
+  amount      Int
+  providerRefundId String? @unique
+
+  status      RefundStatus @default(PENDING)
+
+  createdAt   DateTime @default(now())
+}
+enum AssignmentStatus {
+  NOT_ASSIGNED
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+}
